@@ -1,9 +1,11 @@
 import { AppsCard } from "@/components/AppsCard";
 import { supabase } from "@/lib/supabaseClient";
 import type { PaymentTransection } from "@/types/payment";
+import { ReceiveTransaction } from "@/types/receive";
 
-function parseAmount(amount: string | null): number {
-  if (!amount) return 0;
+function parseAmount(amount: string | number | null): number {
+  if (amount === null || amount === undefined) return 0;
+  if (typeof amount === "number") return amount;
   const cleaned = amount.replace(/[^\d.-]/g, "");
   const value = Number.parseFloat(cleaned);
   return Number.isNaN(value) ? 0 : value;
@@ -23,8 +25,19 @@ export default async function Home() {
     .gte("pay_date", sevenDaysAgoISO)
     .lte("pay_date", todayISO);
 
-  const rows = (data ?? []) as PaymentTransection[];
+  const receiveStart = new Date(sevenDaysAgo);
+  receiveStart.setHours(0, 0, 0, 0);
+  const receiveEnd = new Date(today);
+  receiveEnd.setHours(23, 59, 59, 999);
 
+  const { data: receiveDataRows } = await supabase
+    .from("receive_transaction")
+    .select("amount,date,user_name,transaction_type")
+    .gte("date", receiveStart.toISOString())
+    .lte("date", receiveEnd.toISOString());
+
+  const rows = (data ?? []) as PaymentTransection[];
+  const receiveRows = (receiveDataRows ?? []) as ReceiveTransaction[];
   // Today volume
   const todayVolume = rows
     .filter((row) => row.pay_date === todayISO)
@@ -39,22 +52,43 @@ export default async function Home() {
   const activePayers7d = userSet.size;
 
   // Aggregate per day for chart (last 7 days, including days with 0)
-  const totalsByDate = new Map<string, number>();
+  const totalsByDatePayments = new Map<string, number>();
   for (const row of rows) {
     if (!row.pay_date) continue;
-    const current = totalsByDate.get(row.pay_date) ?? 0;
-    totalsByDate.set(row.pay_date, current + parseAmount(row.amount));
+    const current = totalsByDatePayments.get(row.pay_date) ?? 0;
+    totalsByDatePayments.set(row.pay_date, current + parseAmount(row.amount));
   }
 
   const chartCategories: string[] = [];
-  const chartValues: number[] = [];
+  const paymentValues: number[] = [];
 
   for (let i = 0; i < 7; i++) {
     const d = new Date(sevenDaysAgo);
     d.setDate(sevenDaysAgo.getDate() + i);
     const key = d.toISOString().slice(0, 10);
     chartCategories.push(key.slice(5)); // MM-DD
-    chartValues.push(totalsByDate.get(key) ?? 0);
+    paymentValues.push(totalsByDatePayments.get(key) ?? 0);
+  }
+
+  // Aggregate income per day from receive_transaction
+  const totalsByDateReceives = new Map<string, number>();
+  for (const row of receiveRows) {
+    if (!row.date) continue;
+    // ใช้ string วันที่จาก DB โดยตรง (เลี่ยง timezone shift)
+    const dateKey = row.date.slice(0, 10); // YYYY-MM-DD
+    const current = totalsByDateReceives.get(dateKey) ?? 0;
+    totalsByDateReceives.set(
+      dateKey,
+      current + parseAmount(row.amount),
+    );
+  }
+
+  const receiveValues: number[] = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(sevenDaysAgo);
+    d.setDate(sevenDaysAgo.getDate() + i);
+    const key = d.toISOString().slice(0, 10);
+    receiveValues.push(totalsByDateReceives.get(key) ?? 0);
   }
 
   // Aggregate by payment method
@@ -96,7 +130,10 @@ export default async function Home() {
         todayVolume={todayVolume}
         activePayers7d={activePayers7d}
         chartCategories={chartCategories}
-        chartValues={chartValues}
+        chartSeries={[
+          { name: "Payments", data: paymentValues },
+          { name: "Receives", data: receiveValues },
+        ]}
         methodCategories={methodCategories}
         methodValues={methodValues}
         topUserLabels={topUserLabels}

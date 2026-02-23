@@ -6,7 +6,10 @@ type AppsCardProps = {
   todayVolume: number;
   activePayers7d: number;
   chartCategories: string[];
-  chartValues: number[];
+  chartSeries: {
+    name: string;
+    data: number[];
+  }[];
   methodCategories: string[];
   methodValues: number[];
   topUserLabels: string[];
@@ -17,7 +20,7 @@ export function AppsCard({
   todayVolume,
   activePayers7d,
   chartCategories,
-  chartValues,
+  chartSeries,
   methodCategories,
   methodValues,
   topUserLabels,
@@ -84,7 +87,7 @@ export function AppsCard({
           <PaymentsChart
             className="mt-1"
             categories={chartCategories}
-            values={chartValues}
+            series={chartSeries}
           />
         </div>
 

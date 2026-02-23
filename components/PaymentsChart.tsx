@@ -9,18 +9,14 @@ const ReactApexChart = dynamic(() => import("react-apexcharts"), {
 
 type PaymentsChartProps = {
   categories: string[];
-  values: number[];
+  series: {
+    name: string;
+    data: number[];
+  }[];
   className?: string;
 };
 
-export function PaymentsChart({ categories, values, className }: PaymentsChartProps) {
-  const series = [
-    {
-      name: "Payments",
-      data: values,
-    },
-  ];
-
+export function PaymentsChart({ categories, series, className }: PaymentsChartProps) {
   const options: ApexOptions = {
     chart: {
       type: "area",
@@ -40,21 +36,9 @@ export function PaymentsChart({ categories, values, className }: PaymentsChartPr
         opacityFrom: 0.5,
         opacityTo: 0,
         stops: [0, 50, 100],
-        colorStops: [
-          {
-            offset: 0,
-            color: "#a855f7",
-            opacity: 0.4,
-          },
-          {
-            offset: 100,
-            color: "#c4b5fd",
-            opacity: 0,
-          },
-        ],
       },
     },
-    colors: ["#8b5cf6"],
+    colors: ["#ef4444", "#22c55e"],
     xaxis: {
       categories,
       labels: {
